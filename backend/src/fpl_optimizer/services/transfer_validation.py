@@ -84,3 +84,15 @@ def validate_hit_comparison(inputs, hit, hold, free, baseline, baseline_proven):
     if (hit.only_feasible_option != only or hit.offered != offered
             or hit.advisory != (offered and stage.status == "feasible_unproven")):
         raise ValueError("invalid hit evidence flags")
+    if gross is None:
+        expected_reason = stage.reason or "no_hit_solution"
+    elif baseline is None:
+        expected_reason = "no_feasible_baseline"
+    elif not proof:
+        expected_reason = "baseline_not_proven"
+    elif not offered:
+        expected_reason = "insufficient_net_gain"
+    else:
+        expected_reason = "advisory" if stage.status == "feasible_unproven" else "proven_improvement"
+    if hit.reason != expected_reason:
+        raise ValueError("invalid hit reason")

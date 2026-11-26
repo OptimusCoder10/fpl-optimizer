@@ -136,6 +136,16 @@ def test_proof_combinations(monkeypatch,evidence,hold_status,hit_status):
     assert out.only_feasible_option == (hold_status=='infeasible' and hit_status in feasible)
     assert (out.gross_score_units is not None) == (hit_status in feasible)
     assert (out.net_gain_units is not None) == (hold_status in feasible and hit_status in feasible)
+    if hit_status not in feasible:
+        assert out.reason == 'no_hit_solution'
+    elif hold_status not in feasible:
+        assert out.reason == 'no_feasible_baseline'
+    elif hold_status == 'feasible_unproven':
+        assert out.reason == 'baseline_not_proven'
+    elif hit_status == 'feasible_unproven':
+        assert out.reason == 'advisory'
+    else:
+        assert out.reason == 'proven_improvement'
 
 
 @pytest.mark.parametrize('free_status',['feasible_unproven','timeout_no_solution','solver_failure'])
@@ -309,15 +319,24 @@ def hit_timings():
         print('\nHIT_RANDOM_TIMINGS '+json.dumps(data))
 
 
-@pytest.mark.parametrize('seed',range(200))
-def test_seeded_hold_free_hit_match_exhaustive(seed,hit_timings):
+def seeded_request(seed):
     rng=random.Random(seed+3300)
     request=inputs()
     players=tuple(replace(p,score_m=rng.choice([-1000,0,1000]) if seed%3==0 else rng.randint(-2000,10000),
         current_price_tenths=rng.randint(40,65),appearance_probability=rng.choice([None,0,.5,1])) for p in request.players)
     request=replace(request,players=players,owned=tuple(OwnedPlayer(i,30) for i in range(1,16)),
         bank_tenths=rng.randint(0,80),locked_ids=tuple(i for i in range(1,16) if i not in (2,7)),
-        free_transfers=[0,1,0,1,2,5][seed%6],transfers_made=rng.choice([0,0,18,19,20]))
+        free_transfers=[0,1,2,3,4,5][seed%6],transfers_made=rng.choice([0,0,18,19,20]))
+    return request
+
+
+def test_seeded_allowances_include_every_legal_value():
+    assert {seeded_request(seed).free_transfers for seed in range(200)} == {0,1,2,3,4,5}
+
+
+@pytest.mark.parametrize('seed',range(200))
+def test_seeded_hold_free_hit_match_exhaustive(seed,hit_timings):
+    request=seeded_request(seed)
     result=run(request);hit_timings.append(result.elapsed_seconds)
     ordinary=exhaustive_transfers(request)
     assert (result.solution.lineup.score_units,-result.solution.transfer_count) == ordinary
@@ -385,3 +404,71 @@ def test_hit_unresolved_price_retention_and_purchase_eligibility():
     assert result.hit.primary.status == 'infeasible'
     assert result.retained_unresolved_price_ids == (1,2)
     assert result.excluded_candidates[0].player_id == 17
+
+
+@pytest.fixture(scope='module')
+def locked_unowned_evidence():
+    request=replace(inputs(),free_transfers=1,locked_ids=(16,))
+    request,players,_=engine._prepare(request,8)
+    deadline=time.monotonic()+8
+    hold=engine._hold_stage(request,players,deadline)
+    free=engine._transfer_stage(request,players,deadline)
+    hit=engine._transfer_stage(request,players,deadline,scenario='hit')
+    assert hold.status == 'infeasible' and free.status == hit.status == 'optimal'
+    return request,hold,free,hit
+
+
+@pytest.mark.parametrize('free_status',['timeout_no_solution','feasible_unproven'])
+@pytest.mark.parametrize('hit_status',['optimal','feasible_unproven'])
+def test_infeasible_hold_unproven_free_is_not_only_option(monkeypatch,locked_unowned_evidence,free_status,hit_status):
+    request,hold,free,hit=locked_unowned_evidence
+    monkeypatch.setattr(engine,'_hold_stage',lambda *a:hold)
+    def stage(*a,scenario='transfers',**kw):
+        if scenario=='hit':
+            return replace(hit,status=hit_status)
+        return replace(free,status=free_status,
+            solution=free.solution if free_status=='feasible_unproven' else None)
+    monkeypatch.setattr(engine,'_transfer_stage',stage)
+    result=run(request)
+    assert result.hold_primary.status == 'infeasible'
+    assert result.transfer_primary.status == free_status
+    assert result.hit.primary.status == hit_status and result.hit.primary.solution is not None
+    assert result.hit.only_feasible_option is False
+    assert not result.hit.offered and not result.hit.advisory
+    assert result.hit.reason == ('no_feasible_baseline' if free_status=='timeout_no_solution' else 'baseline_not_proven')
+
+
+@pytest.mark.parametrize('reason',[
+    'proven_improvement','advisory','insufficient_net_gain','baseline_not_proven',
+    'no_feasible_baseline','no_hit_solution','ordinary_cap_exceeded','timeout_status_conflict','invalid_solution',
+])
+def test_hit_reason_is_independently_validated(evidence,reason):
+    request,hold,hit=evidence
+    free=TransferStage('infeasible')
+    baseline=hold.solution
+    proven=True
+    if reason=='advisory':
+        hit=replace(hit,status='feasible_unproven')
+    elif reason=='insufficient_net_gain':
+        request=boundary_request(4000)
+        actual=run(request)
+        hold,free,hit=actual.hold_primary,actual.transfer_primary,actual.hit.primary
+        baseline=actual.solution
+    elif reason=='baseline_not_proven':
+        hold=replace(hold,status='feasible_unproven')
+        proven=False
+    elif reason=='no_feasible_baseline':
+        request=replace(request,locked_ids=(*request.locked_ids,17))
+        hold=TransferStage('infeasible')
+        baseline=None
+        proven=False
+    elif reason in ('no_hit_solution','ordinary_cap_exceeded','timeout_status_conflict','invalid_solution'):
+        status={'no_hit_solution':'infeasible','ordinary_cap_exceeded':'infeasible',
+                'timeout_status_conflict':'timeout_no_solution','invalid_solution':'solver_failure'}[reason]
+        hit=TransferStage(status,reason=None if reason=='no_hit_solution' else reason)
+    comparison=engine._hit_comparison(request,hit,hold,free,baseline,proven)
+    assert comparison.reason == reason
+    validate_hit_comparison(request,comparison,hold,free,baseline,proven)
+    wrong_reason='proven_improvement' if reason=='advisory' else 'advisory'
+    with pytest.raises(ValueError,match='invalid hit reason'):
+        validate_hit_comparison(request,replace(comparison,reason=wrong_reason),hold,free,baseline,proven)
