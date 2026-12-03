@@ -19,7 +19,8 @@ from fpl_optimizer.schemas.simulator import SimulatorInputs
 from fpl_optimizer.services import optimization_engine as runtime
 from fpl_optimizer.services import simulator_optimization as engine
 from fpl_optimizer.services.simulator_validation import validate_simulator_solution
-from simulator_oracle import exhaustive_simulator
+from simulator_oracle import exhaustive_simulator, exhaustive_full_simulator
+from simulator_review_cases import representative_inputs
 from test_transfer_optimization import inputs as transfer_inputs
 
 
@@ -354,26 +355,33 @@ def test_validator_and_oracle_are_independent():
 def simulator_timings():
     samples=[]
     yield samples
-    ordered=sorted(samples)
     if samples:
-        data=dict(cases=len(samples),minimum=min(samples),median=statistics.median(samples),
-                  p95=ordered[math.ceil(.95*len(samples))-1],maximum=max(samples),total=sum(samples))
+        def summary(values):
+            ordered=sorted(values)
+            return dict(cases=len(values),minimum=min(values),median=statistics.median(values),
+                        p95=ordered[math.ceil(.95*len(values))-1],maximum=max(values),total=sum(values))
+        data=dict(solver=summary([v[0] for v in samples]),oracle=summary([v[1] for v in samples]))
         Path('/tmp/simulator-timings.json').write_text(json.dumps(data))
         print('\nSIMULATOR_TIMINGS '+json.dumps(data))
 
 
+
 @pytest.mark.parametrize('seed',range(200))
 def test_seeded_simulator_matches_exhaustive(seed,simulator_timings):
-    rng=random.Random(3400+seed)
-    request=inputs()
-    players=tuple(replace(p,current_price_tenths=rng.randint(35,80),
-        score_m=rng.choice([-1000,0,1000]) if seed%3==0 else rng.randint(-3000,12000),
-        appearance_probability=rng.choice([None,0,.5,1])) for p in request.players)
-    reference_cost=sum(p.current_price_tenths for p in players[:15])
-    budget=max(0,reference_cost+[-60,-1,0,1,60][seed%5])
-    request=replace(request,players=players,budget_tenths=budget,locked_ids=tuple(i for i in range(1,16) if i not in (2,7)))
-    result=solve(request);simulator_timings.append(result.elapsed_seconds)
-    assert result.hypothetical and result.budget_is_default==(budget==1000)
+    request=representative_inputs(seed)
+    started=time.perf_counter()
+    expected=exhaustive_full_simulator(request)
+    oracle_seconds=time.perf_counter()-started
+    result=runtime.solve_simulator(request,5)
+    simulator_timings.append((result.elapsed_seconds,oracle_seconds))
+    if expected is None:
+        assert result.status == 'infeasible' and result.solution is None
+    else:
+        assert result.status == 'optimal', result
+        validate_simulator_solution(request,result.solution)
+        assert result.solution.score_units == expected
+    assert result.hypothetical and result.budget_is_default==(request.budget_tenths==1000)
+
 
 
 @pytest.fixture(scope='module')
