@@ -8,7 +8,7 @@ This file tracks live build progress — what's actually done, not just what's p
 
 Decision-log follow-up (Codex, 8 Nov 2026): recorded the already-approved Slice D evidence limit in the private high-level decision log and clarified that qualifying decisions must be logged when approved. No change to the accepted contract or implementation.
 
-Phase 3 through slice 3.3 now implements pure lineup, ordinary free transfers and the optional exact-one-extra-transfer hit, with synthetic proof. Latest full Python 3.14.7 suite: **1888 passed, 1 skipped, 1 strict xfailed, 0 failed**. The Antigravity review follow-up adds 14 tests to the previously verified 1874-pass baseline. Slice 3.3 adds 289 tests to the freshly verified 1585-pass baseline. The freshly verified pre-3.2 baseline was **1233 passed, 1 skipped, 1 strict xfailed**; the precision prerequisite and slice 3.2 add 352 tests. Slice 3.1 added 332 tests to its 901-pass baseline. The preceding J42 result added seven tests to 894 passes. The earlier 800-pass header was stale: the saved-bundle audit and storage-probe commits added 83 collected tests before `bfe4e1c`, and `e2099d1` added one more. The older recorded 800-pass result does not reconcile exactly with today's 798-test collection at its cited commit.
+Phase 3 through slice 3.4 now implements pure lineup, ordinary free transfers, the optional exact-one-extra-transfer hit and the hypothetical squad simulator, with synthetic proof. Latest full Python 3.14.7 suite: **2207 passed, 1 skipped, 1 strict xfailed, 0 failed**. Slice 3.4 adds 319 simulator tests to the previously verified 1888-pass baseline. The Antigravity review follow-up adds 14 tests to the previously verified 1874-pass baseline. Slice 3.3 adds 289 tests to the freshly verified 1585-pass baseline. The freshly verified pre-3.2 baseline was **1233 passed, 1 skipped, 1 strict xfailed**; the precision prerequisite and slice 3.2 add 352 tests. Slice 3.1 added 332 tests to its 901-pass baseline. The preceding J42 result added seven tests to 894 passes. The earlier 800-pass header was stale: the saved-bundle audit and storage-probe commits added 83 collected tests before `bfe4e1c`, and `e2099d1` added one more. The older recorded 800-pass result does not reconcile exactly with today's 798-test collection at its cited commit.
 
 Phase 1 data services through the scoped slice 1.6 and Task 4a HTTP/manual ingestion are implemented with synthetic HTTP tests; broader history eligibility, live-FPL probes and real-manager validation remain open. Task 4b's scheduled/manual Actions ingestion has published shared data and resumed history across separate runner executions. Hosted Supabase migrations and rollback-only publication passed. Render's Singapore free instance built on Python 3.14.7, passed the serial CBC proof and returned 200 from both health routes with verified-TLS database readiness. Cold/warm health timings are recorded below. Actual frontend CORS and threaded CBC on Render remain unverified.
 
@@ -25,7 +25,7 @@ GW12's deadline was **Saturday 28 November 2026 at 00:00 IST (18:30:00 UTC on 27
 GW13's deadline was **Wednesday 2 December 2026 at 00:00 IST (18:30:00 UTC on 1 December)**. There was no manual dispatch. The prospective record is scheduled run #200, started at 08:31 IST on 1 December. Its hand-entered line reported `status=captured players=675 excluded=0 margin_s=54897.92 duration_s=136.3 bucket_bytes=24940936`. The saved-bundle audit reported `status=verified`, canonical/gzip/receipt checks true, `capture_time_utc=2026-12-01T03:12:56.191691Z`, 675 available predictions, 0 null predictions, 0 exclusions and 7,911 embedded historical rows (GW12: 7,236; +675). The capture timestamp is 15 hours 17 minutes before the deadline; it is distinct from the log's reported margin. The hand-entered log matched the audit, but `log_to_bundle_pairing_verified=false`. J51 Gate 2/5/7 limits remain unchanged; this audit adds no storage-completion proof beyond them.
 
 ## Current Phase
-Phase 3 — Optimization engine: **slices 3.1–3.3 implemented and synthetically verified (Codex; latest verification 26 Nov 2026)**. Fixed-squad lineup and ordinary free transfers consume explicit integer predictions and confirmed state. Free transfers compare hold against positive-transfer squads, preserve the proven primary score while minimizing transfer count, and keep per-stage proof/failure information under one deadline. Vice/bench ordering remains heuristic. The owner-approved corrected captain regression, mathematical checks for redundant constraints and repeatability scoped to the pinned serial solver remain in effect. The optional hit uses exactly F+1 transfers and a separate proven/advisory comparison against hold/free; missing baselines retain diagnostics without an offer. Simulator, bench/bank objectives, captain fallback, application integration and live data eligibility remain open or deferred; Phase 1/2 dependencies are not closed by this work.
+Phase 3 — Optimization engine: **slices 3.1–3.4 implemented and synthetically verified (Codex; latest verification 3 Dec 2026)**. Fixed-squad lineup and ordinary free transfers consume explicit integer predictions and confirmed state. Free transfers compare hold against positive-transfer squads, preserve the proven primary score while minimizing transfer count, and keep per-stage proof/failure information under one deadline. Vice/bench ordering remains heuristic. The owner-approved corrected captain regression, mathematical checks for redundant constraints and repeatability scoped to the pinned serial solver remain in effect. The optional hit uses exactly F+1 transfers and a separate proven/advisory comparison against hold/free; missing baselines retain diagnostics without an offer. The pure hypothetical simulator selects squad/XI/captain for an explicit integer-tenths budget without manager ownership or transfer state. Bench/bank objectives, captain fallback, application integration and live data eligibility remain open or deferred; Phase 1/2 dependencies are not closed by this work.
 
 Slice 3.2's 22 November preflight found that slice 3.1's accepted numeric range exceeded PuLP's model-export precision. The owner approved the prerequisite fix, now implemented: the assembled objective/constraint coefficients and right-hand sides must preserve their exact values in the pinned MPS format and remain within the guarded double range. Inexact exports fail safely, including a fixed-S equality in stage 2; a previously proven primary result is retained. The reproduced large-score false-optimality case is now a regression test.
 
@@ -41,7 +41,8 @@ Phase 1 — Data Layer (see docs/spec/10-roadmap.html). The v1 decision record i
 - [x] Phase 3 slice 3.2: exhaustive objective-tuple proof on 200 seeded cases, 45 mutation checks and full-suite verification
 - [x] Phase 3 slice 3.3: exact-one-extra-transfer hit, gross/net arithmetic, proof-gated offers and diagnostic-only missing-baseline output
 - [x] Phase 3 slice 3.3: 200 seeded exhaustive comparisons, 50 restored mutation checks and full-suite verification
-- [ ] Phase 3: simulator
+- [x] Phase 3 slice 3.4: pure hypothetical squad simulator, default/explicit budget, strict purchase eligibility and independent validation
+- [x] Phase 3 slice 3.4: 200 seeded exhaustive comparisons, 44 restored mutation checks and full-suite/per-file verification
 - [x] Phase 1A backend/data-layer foundation created
 - [x] Python 3.14.7 target and uv lockfile configured
 - [x] Environment settings validate async PostgreSQL URLs
@@ -222,6 +223,119 @@ Things the next session should know before touching this code.
 - Alembic `check`: passed with "No new upgrade operations detected."
 
 ## Tool Log
+
+- **Tool: Codex — 3 Dec 2026 (Phase 3 slice 3.4).** Implemented the hypothetical simulator in local feature commit `c4865f2`. `SimulatorInputs` has candidates, season, budget and optional locks/exclusions, with no ownership, selling prices, bank, F or T. The engine input defaults to 1000 integer tenths; negative, fractional and boolean budgets are rejected. `solve_simulator` uses one primary MILP for squad/XI/captain, the same S and the same vice/bench heuristics. All selected players must meet purchase eligibility. Unknown/duplicate preference IDs, lock/exclude contradictions and ineligible locks are input errors; well-formed but impossible pools, locks, budgets or club combinations are proven-infeasible outcomes. All-excluded, empty, all-15-locked and over-15-locked cases are tested.
+- **Preflight contract and design choices:** checked §04E simulator/objective/honest-output rules, §02 goal 04, §03, §06E/F and §08B against the requested scope and existing engines; no conflict was found. The engine returns `hypothetical=true` for every outcome and `budget_is_default=(budget==1000)` even for an explicitly supplied 1000; application wording remains a later integration concern. A proven failure returns `constraints_infeasible`, without inventing a unique budget/club/lock root cause. No spec amendment was needed.
+- **Implementation and boundaries:** extracted candidate validation/eligibility and squad/XI/captain plus selection constraints into `optimization_common.py`, reused by transfers and simulator. Each retains its own financial/scenario rules. The existing candidate record is also exposed as `SimulatorPlayer`; it contains no manager ownership fields. New simulator schema, engine, independent validator and exhaustive oracle remain separate. Reused the bounded serial CBC process boundary, dual-status mapping, exact numeric export guard and lineup result validation/ordering. The guard covers budget RHS and price coefficients, including large representable versus inexact values. One shared deadline covers the single solve; timeouts remain distinct from infeasibility and invalid incumbents are discarded. No epsilon, bench/bank objective, fewer-transfers simulator stage, chip model, HTTP, database, ingestion, capture or workflow changes. Application integration and live eligibility remain open.
+- **Verification:** before **1888 passed, 1 skipped, 1 xfailed**, the previously verified unchanged code baseline (the intervening commits were documentation only); baseline collection confirmed 1890 cases. After **2207 passed, 1 skipped, 1 xfailed in 281.56s (0:04:41)**, Python 3.14.7 on disposable local PostgreSQL 17. Added **319 passing simulator cases**, including 200 seeded 17-candidate/13-lock exhaustive comparisons over legal squads, XIs and captains, varied/tight budgets and tied/negative scores. The initial focused run exposed a test-helper argument-name collision in the malformed-ID test; the helper was corrected. Existing transfer regressions passed after extracting shared model code. Final complete simulator-call timings: **min 0.1498 s, median 0.1554 s, p95 0.1633 s, max 0.1732 s; total 31.2300 s**. These are synthetic local timings, not hosted guarantees. The stopped disposable database was restarted for the full suite.
+- **Mathematical checks and guard rule:** squad total follows from the position equalities; any one position equality follows from total and the other three. Position upper bounds follow from `y≤x` and squad counts; MID≥2 follows from XI=11, GK=1, DEF≤5 and FWD≤3. These redundant rows have labelled coefficient/RHS/sense tests rather than false claims that removal must change the optimum. **44 source mutations** failed their named tests. Each repository file was backed up under `/tmp`, mutated in the repository, restored byte-for-byte from the backup, then its backup deleted. Both staged and unstaged Git diffs matched after every restoration; no Git checkout was used. Fresh cache locations and disabled bytecode writes applied to test and worker processes. The table quotes the actual failures (long expressions abbreviated); names refer to `test_simulator_optimization.py`.
+
+| Mutated guard | Named test | Failure excerpt |
+|---|---|---|
+| `simulator_budget` | `test_constraint_budget` | `AssertionError: over-budget simulator squad must be infeasible` |
+| `club_{club}` | `test_constraint_club` | `AssertionError: simulator has no inherited club exception` |
+| `lock_{i}` | `test_constraint_lock` | `AssertionError: lock must remain in squad even when unaffordable` |
+| `exclude_{i}` | `test_constraint_exclusion` | `AssertionError: excluded simulator player selected` |
+| `xi_count` | `test_constraint_xi_count` | `assert 14.0 == 11` |
+| `gk_count` | `test_constraint_gk_count` | `assert 2.0 == 1` |
+| `def_min` | `test_constraint_def_min` | `assert 2.0 >= 3` |
+| `fwd_min` | `test_constraint_fwd_min` | `assert 0.0 >= 1` |
+| `captain_count` | `test_constraint_captain_count` | `assert 11.0 == 1` |
+| `starter_owned_{i}` | `test_constraint_starter_selected` | `AssertionError: unselected starter` |
+| `captain_starts_{i}` | `test_constraint_captain_starts` | `AssertionError: benched captain` |
+| `squad_count` | `test_redundant_bounds_declared_algebra` | `AssertionError: missing redundant bound: squad_count` |
+| `def_max` | `test_redundant_bounds_declared_algebra` | `AssertionError: missing redundant bound: def_max` |
+| `mid_min` | `test_redundant_bounds_declared_algebra` | `AssertionError: missing redundant bound: mid_min` |
+| `mid_max` | `test_redundant_bounds_declared_algebra` | `AssertionError: missing redundant bound: mid_max` |
+| `fwd_max` | `test_redundant_bounds_declared_algebra` | `AssertionError: missing redundant bound: fwd_max` |
+| `squad_GK` | `test_redundant_bounds_declared_algebra[squad_GK-GK-2-0]` | `AssertionError: missing redundant bound: squad_GK` |
+| `squad_DEF` | `test_redundant_bounds_declared_algebra[squad_DEF-DEF-5-0]` | `AssertionError: missing redundant bound: squad_DEF` |
+| `squad_MID` | `test_redundant_bounds_declared_algebra[squad_MID-MID-5-0]` | `AssertionError: missing redundant bound: squad_MID` |
+| `squad_FWD` | `test_redundant_bounds_declared_algebra[squad_FWD-FWD-3-0]` | `AssertionError: missing redundant bound: squad_FWD` |
+| `x_binary` | `test_binary_domains[1]` | `assert False` |
+| `y_binary` | `test_binary_domains[2]` | `assert False` |
+| `c_binary` | `test_binary_domains[3]` | `assert False` |
+| `no_hidden_objective` | `test_primary_objective_has_no_cost_bench_or_other_terms` | `AssertionError: assert {y_1: 1000, c..._2: 1000, ...} == {y_1: 1000, c..._2: 1000, ...}` |
+| `eligibility_season` | `test_every_selected_player_needs_purchase_eligibility` | `AssertionError: ineligible simulator candidate entered model` |
+| `eligibility_can_select` | `test_every_selected_player_needs_purchase_eligibility` | `AssertionError: ineligible simulator candidate entered model` |
+| `eligibility_can_transact` | `test_every_selected_player_needs_purchase_eligibility` | `AssertionError: ineligible simulator candidate entered model` |
+| `eligibility_removed` | `test_every_selected_player_needs_purchase_eligibility` | `AssertionError: ineligible simulator candidate entered model` |
+| `eligibility_prediction` | `test_every_selected_player_needs_purchase_eligibility` | `AssertionError: ineligible simulator candidate entered model` |
+| `eligibility_availability` | `test_every_selected_player_needs_purchase_eligibility` | `AssertionError: ineligible simulator candidate entered model` |
+| `default_budget` | `test_default_budget_hypothetical_output_and_no_manager_state` | `AssertionError: assert 999 == 1000` |
+| `hypothetical_label` | `test_default_budget_hypothetical_output_and_no_manager_state` | `AssertionError: assert (False is True)` |
+| `default_budget_label` | `test_default_budget_hypothetical_output_and_no_manager_state` | `AssertionError: assert (True is True and False is True)` |
+| `budget_input` | `test_reject_invalid_budget` | `Failed: DID NOT RAISE ValueError` |
+| `contradictory_preferences` | `test_reject_bad_identity_or_preference` | `Failed: DID NOT RAISE ValueError` |
+| `ineligible_lock` | `test_every_selected_player_needs_purchase_eligibility` | `Failed: DID NOT RAISE ValueError` |
+| `export_guard` | `test_numeric_export_guard_covers_budget_expression` | `AssertionError: assert ('optimal', N...999999999251)) == ('solver_fail..._range', None)` |
+| `validator_called` | `test_invalid_incumbent_discarded[cost]` | `AssertionError: assert ('optimal', N...t_tenths=249)) == ('solver_fail...lution', None)` |
+| `independent_budget_arithmetic` | `test_independent_validator_rejects_corruption` | `Failed: DID NOT RAISE ValueError` |
+| `independent_club` | `test_independent_validator_rejects_corruption[club]` | `Failed: DID NOT RAISE ValueError` |
+| `independent_preferences` | `test_independent_validator_rejects_corruption[lock]` | `Failed: DID NOT RAISE ValueError` |
+| `independent_eligibility` | `test_independent_eligibility_check` | `Failed: DID NOT RAISE ValueError` |
+| `independent_lineup_objective` | `test_independent_validator_rejects_corruption[objective]` | `Failed: DID NOT RAISE ValueError` |
+| `single_deadline` | `test_one_shared_deadline_and_one_stage` | `assert ([103.0] == [102.0]` |
+
+Per-file counts follow. Before-pass counts use the unchanged baseline collection and its recorded single skip/xfail; after counts come from the final run.
+
+| Test file | Before passed | After passed | After skipped | After xfailed |
+|---|---:|---:|---:|---:|
+| `test_audit_research.py` | 6 | 6 | 0 | 0 |
+| `test_backend_ci_workflow.py` | 8 | 8 | 0 | 0 |
+| `test_baseline_freeze.py` | 1 | 1 | 0 | 0 |
+| `test_config.py` | 19 | 19 | 0 | 0 |
+| `test_database.py` | 14 | 14 | 0 | 0 |
+| `test_fixture_completeness.py` | 8 | 8 | 0 | 0 |
+| `test_forecast_bundle.py` | 15 | 15 | 0 | 0 |
+| `test_forecast_bundle_inputs.py` | 12 | 12 | 0 | 1 |
+| `test_forecast_bundle_policy.py` | 16 | 16 | 0 | 0 |
+| `test_forecast_bundle_view.py` | 12 | 12 | 0 | 0 |
+| `test_fpl_http.py` | 30 | 30 | 0 | 0 |
+| `test_health.py` | 11 | 11 | 0 | 0 |
+| `test_heldout_result_record.py` | 1 | 1 | 0 | 0 |
+| `test_heldout_run_guard.py` | 14 | 14 | 0 | 0 |
+| `test_heldout_runner.py` | 21 | 21 | 0 | 0 |
+| `test_history_coverage_shadow.py` | 11 | 11 | 0 | 0 |
+| `test_history_eligibility.py` | 33 | 33 | 0 | 0 |
+| `test_history_population.py` | 39 | 39 | 0 | 0 |
+| `test_history_requirements.py` | 21 | 21 | 0 | 0 |
+| `test_hit_optimization.py` | 303 | 303 | 0 | 0 |
+| `test_ingestion.py` | 30 | 30 | 0 | 0 |
+| `test_ingestion_cli.py` | 6 | 6 | 0 | 0 |
+| `test_manager_fetch.py` | 10 | 10 | 0 | 0 |
+| `test_manager_import.py` | 92 | 92 | 0 | 0 |
+| `test_opponent_adjustment.py` | 27 | 27 | 0 | 0 |
+| `test_opponent_freeze.py` | 1 | 1 | 0 | 0 |
+| `test_opponent_profiles.py` | 14 | 14 | 0 | 0 |
+| `test_optimization_engine.py` | 332 | 332 | 0 | 0 |
+| `test_optimization_precision.py` | 10 | 10 | 0 | 0 |
+| `test_player_history.py` | 21 | 21 | 0 | 0 |
+| `test_prediction_event.py` | 36 | 36 | 0 | 0 |
+| `test_prediction_lookback.py` | 11 | 11 | 0 | 0 |
+| `test_prediction_prior_reader.py` | 1 | 1 | 0 | 0 |
+| `test_prediction_window.py` | 18 | 18 | 0 | 0 |
+| `test_prior_archive.py` | 36 | 36 | 0 | 0 |
+| `test_prior_selection.py` | 18 | 18 | 0 | 0 |
+| `test_prior_selection_minutes.py` | 6 | 6 | 0 | 0 |
+| `test_research_capture.py` | 26 | 26 | 0 | 0 |
+| `test_research_capture_review.py` | 11 | 11 | 0 | 0 |
+| `test_research_capture_scaling.py` | 11 | 11 | 0 | 0 |
+| `test_research_receipt.py` | 13 | 13 | 0 | 0 |
+| `test_retrospective_archive.py` | 6 | 6 | 1 | 0 |
+| `test_retrospective_benchmark.py` | 15 | 15 | 0 | 0 |
+| `test_retrospective_cohort.py` | 21 | 21 | 0 | 0 |
+| `test_retrospective_runner.py` | 14 | 14 | 0 | 0 |
+| `test_scoring_components.py` | 11 | 11 | 0 | 0 |
+| `test_shared_archive_http.py` | 3 | 3 | 0 | 0 |
+| `test_shared_catalog.py` | 18 | 18 | 0 | 0 |
+| `test_shared_controls.py` | 47 | 47 | 0 | 0 |
+| `test_simulator_optimization.py` | 0 | 319 | 0 | 0 |
+| `test_solver_smoke.py` | 9 | 9 | 0 | 0 |
+| `test_storage_owner_probe.py` | 77 | 77 | 0 | 0 |
+| `test_transfer_optimization.py` | 342 | 342 | 0 | 0 |
+
+- **Local delivery:** feature code and HANDOFF are separate commits. The required staged secret scan had no matches for the feature; AGENTS.md and CLAUDE.md remain untouched and identical. No push.
 
 - **Tool: Codex — 26 Nov 2026 (Antigravity review follow-up for slice 3.3).** Added the requested hold-infeasible/free-timeout and hold-infeasible/free-unproven cases, each with proven and unproven valid hit incumbents. They require `only_feasible_option=false` while retaining the valid hit; a discarded hit cannot make the test pass. Extended the offer-status matrix with explicit reason assertions. Nine reason cases test correct output and rejection of a valid reason label belonging to the wrong outcome. The sole production change is **12 lines in `transfer_validation.py`**, independently recomputing the expected reason from existing score/proof gates and rejecting a mismatch. Model building, orchestration and solver settings are unchanged. This implements the §04E honest-output and §06E/§08B outcome distinction without a contract amendment.
 - **Seeded coverage and verification:** kept exactly **200 seeds**, cycling through F=0,1,2,3,4,5 (34 cases each for F=0/1, 33 each for F=2/3/4/5), and added a check of the actual generated input allowances. With 13 owned players locked, F=3/4 hit cases prove infeasibility; the existing feasible six-transfer case remains. Before: previously verified **1874 passed, 1 skipped, 1 xfailed** on the unchanged baseline. After: **1888 passed, 1 skipped, 1 xfailed in 270.36s (0:04:30)**, Python 3.14.7 with disposable local PostgreSQL 17. Complete engine-call timings for the revised 200-case mix: **min 0.1428 s, median 0.4624 s, p95 0.7184 s, max 0.9180 s; total 89.9803 s**. The changed allowance mix means these timings are not a speedup comparison. The usage-limit pause cleared temporary reports and stopped the local database; after resuming, the database was restarted and all seven mutation records regenerated before the final suite.
