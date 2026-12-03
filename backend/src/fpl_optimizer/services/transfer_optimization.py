@@ -16,6 +16,9 @@ from fpl_optimizer.schemas.transfers import (
     CandidateExclusion, HitComparison, OwnedPlayer, TransferInputs, TransferPlayer,
     TransferResult, TransferSolution, TransferStage,
 )
+from fpl_optimizer.services.optimization_common import (
+    validate_candidate, purchase_exclusion_reasons, build_squad_model, add_selection_constraints,
+)
 from fpl_optimizer.services import optimization_engine as runtime
 from fpl_optimizer.services.transfer_validation import validate_transfer_solution, validate_hit_comparison
 
@@ -38,23 +41,7 @@ def _prepare(inputs, budget):
             or inputs.already_incurred_hit_units < 0 or inputs.already_incurred_hit_units % 4000):
         raise ValueError("already incurred hits must be nonnegative multiples of 4000 units")
     for p in inputs.players:
-        if not isinstance(p, TransferPlayer):
-            raise ValueError("expected TransferPlayer")
-        if type(p.player_id) is not int or p.player_id <= 0 or type(p.club_id) is not int or p.club_id <= 0:
-            raise ValueError("player and club IDs must be positive integers")
-        if p.position not in ("GK", "DEF", "MID", "FWD"):
-            raise ValueError("invalid position")
-        if p.score_m is not None and type(p.score_m) is not int:
-            raise ValueError("M must be an integer or unavailable")
-        if type(p.current_price_tenths) is not int or p.current_price_tenths < 0:
-            raise ValueError("current prices must be nonnegative integer tenths")
-        if not isinstance(p.season_id, str) or not p.season_id:
-            raise ValueError("player season is required")
-        if any(type(v) is not bool for v in (p.can_select, p.can_transact, p.removed, p.availability_resolved)):
-            raise ValueError("eligibility decisions must be explicit booleans")
-        a = p.appearance_probability
-        if a is not None and (type(a) not in (int, float) or not 0 <= a <= 1):
-            raise ValueError("invalid appearance probability")
+        validate_candidate(p)
     players = {p.player_id: p for p in inputs.players}
     if len(players) != len(inputs.players):
         raise ValueError("duplicate candidate IDs")
@@ -84,14 +71,7 @@ def _prepare(inputs, budget):
     for p in sorted(inputs.players, key=lambda p: p.player_id):
         reasons = []
         if p.player_id not in owned:
-            for failed, reason in (
-                (p.season_id != inputs.season_id, "wrong_season"),
-                (not p.can_select, "cannot_select"), (not p.can_transact, "cannot_transact"),
-                (p.removed, "removed"), (p.score_m is None, "missing_prediction"),
-                (not p.availability_resolved, "unresolved_availability"),
-            ):
-                if failed:
-                    reasons.append(reason)
+            reasons = purchase_exclusion_reasons(p, inputs.season_id)
         if reasons and p.player_id in inputs.locked_ids:
             raise ValueError("locked candidate is not purchase eligible")
         if not reasons:
@@ -107,33 +87,13 @@ def _build_transfer_model(inputs, players, fixed_score=None, *, scenario="transf
     """Ownership is fixed data; incoming/outgoing counts are derived from x."""
     if scenario not in ("transfers", "hit") or (scenario == "hit" and fixed_score is not None):
         raise ValueError("unsupported scenario or hit secondary stage")
-    problem = pulp.LpProblem(scenario, pulp.LpMaximize if fixed_score is None else pulp.LpMinimize)
-    x = {p.player_id: pulp.LpVariable(f"x_{p.player_id}", cat="Binary") for p in players}
-    y = {p.player_id: pulp.LpVariable(f"y_{p.player_id}", cat="Binary") for p in players}
-    c = {p.player_id: pulp.LpVariable(f"c_{p.player_id}", cat="Binary") for p in players}
+    problem, x, y, c, score = build_squad_model(
+        players, scenario, pulp.LpMaximize if fixed_score is None else pulp.LpMinimize)
     owned = {o.player_id: o.selling_price_tenths for o in inputs.owned}
     n = pulp.lpSum(x[i] for i in x if i not in owned)
-    score = pulp.lpSum(p.score_m * (y[p.player_id] + c[p.player_id]) for p in players)
     bank = (inputs.bank_tenths + pulp.lpSum(price * (1-x[i]) for i, price in owned.items() if price is not None)
             - pulp.lpSum(p.current_price_tenths * x[p.player_id] for p in players if p.player_id not in owned))
-    problem += score if fixed_score is None else n
-    problem += pulp.lpSum(x.values()) == 15, "squad_count"
-    for pos, count in (("GK", 2), ("DEF", 5), ("MID", 5), ("FWD", 3)):
-        problem += pulp.lpSum(x[p.player_id] for p in players if p.position == pos) == count, f"squad_{pos}"
-    problem += pulp.lpSum(y.values()) == 11, "xi_count"
-    by_pos = {pos: pulp.lpSum(y[p.player_id] for p in players if p.position == pos)
-              for pos in ("GK", "DEF", "MID", "FWD")}
-    problem += by_pos["GK"] == 1, "gk_count"
-    problem += by_pos["DEF"] >= 3, "def_min"
-    problem += by_pos["DEF"] <= 5, "def_max"
-    problem += by_pos["MID"] >= 2, "mid_min"
-    problem += by_pos["MID"] <= 5, "mid_max"
-    problem += by_pos["FWD"] >= 1, "fwd_min"
-    problem += by_pos["FWD"] <= 3, "fwd_max"
-    problem += pulp.lpSum(c.values()) == 1, "captain_count"
-    for i in x:
-        problem += y[i] <= x[i], f"starter_owned_{i}"
-        problem += c[i] <= y[i], f"captain_starts_{i}"
+    problem.setObjective(score if fixed_score is None else n)
     problem += bank >= 0, "money"
     if scenario == "hit":
         problem += n == inputs.free_transfers + 1, "exact_hit_count"
@@ -141,12 +101,7 @@ def _build_transfer_model(inputs, players, fixed_score=None, *, scenario="transf
         problem += n >= 1, "positive_transfers"
         problem += n <= inputs.free_transfers, "free_cap"
     problem += inputs.transfers_made + n <= 20, "ordinary_cap"
-    for club in sorted({p.club_id for p in players}):
-        problem += pulp.lpSum(x[p.player_id] for p in players if p.club_id == club) <= 3, f"club_{club}"
-    for i in inputs.locked_ids:
-        problem += x[i] == 1, f"lock_{i}"
-    for i in set(inputs.excluded_ids) & x.keys():
-        problem += x[i] == 0, f"exclude_{i}"
+    add_selection_constraints(problem, x, players, inputs.locked_ids, inputs.excluded_ids)
     for i, price in owned.items():
         if price is None:
             problem += x[i] == 1, f"unresolved_{i}"

@@ -290,6 +290,9 @@ def _worker_main():
         if request.get("mode") == "transfers":
             from fpl_optimizer.services.transfer_optimization import _solve_stage_worker
             output = _solve_stage_worker(request)
+        elif request.get("mode") == "simulator":
+            from fpl_optimizer.services.simulator_optimization import _solve_simulator_worker
+            output = _solve_simulator_worker(request)
         else:
             players = tuple(LineupPlayer(**p) for p in request["players"])
             output = _solve_model(players, request["deadline"], request["scratch"])
@@ -302,6 +305,12 @@ def solve_transfers(inputs, time_budget_seconds, *, include_hit=False):
     """Ordinary transfers with optional hit comparison, kept separate from lineup."""
     from fpl_optimizer.services.transfer_optimization import solve_transfers as solve
     return solve(inputs, time_budget_seconds, include_hit=include_hit)
+
+
+def solve_simulator(inputs, time_budget_seconds):
+    """Hypothetical squad selection without manager ownership or transfer state."""
+    from fpl_optimizer.services.simulator_optimization import solve_simulator as solve
+    return solve(inputs, time_budget_seconds)
 
 
 if __name__ == "__main__" and sys.argv[1:] == ["--worker"]:
