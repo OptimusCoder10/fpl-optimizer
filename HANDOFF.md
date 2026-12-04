@@ -2,6 +2,24 @@
 
 This file tracks live build progress — what's actually done, not just what's planned. Read this before starting any task; update it before finishing one.
 
+## Optimizer scale measurement — 5 Dec 2026
+
+Codex measured the serial CBC engine on a local Linux machine with 8 physical cores, 16 logical CPUs and 15.5 GiB RAM. The synthetic benchmark in `d4627e8` ran 20 seeded pools of 675 candidates across 20 clubs. Each pool had 75 GK, 230 DEF, 250 MID, 120 FWD, 34 ineligible players and a legal owned squad. All transfer calls included the hit and shared one deadline across stages.
+
+| Scenario | Budget (s) | Min (s) | Median (s) | p95 (s) | Max (s) | Peak worker RSS (MiB) |
+|---|---:|---:|---:|---:|---:|---:|
+| Lineup | 10 | 0.160 | 0.197 | 0.263 | 0.271 | 31.7 |
+| Transfers F=1 | 10 | 0.966 | 1.267 | 1.616 | 1.853 | 38.0 |
+| Transfers F=2 | 10 | 0.986 | 1.395 | 1.703 | 1.896 | 38.0 |
+| Transfers F=5 | 10 | 1.122 | 1.572 | 2.163 | 2.501 | 38.0 |
+| Transfers F=5 | 60 | 1.166 | 1.648 | 2.254 | 2.686 | 38.0 |
+| Simulator 1000 tenths | 10 | 0.334 | 0.474 | 0.552 | 0.599 | 37.2 |
+| Simulator 700 tenths | 10 | 0.282 | 0.480 | 0.623 | 0.718 | 37.2 |
+
+Each row had 20 optimal, 0 feasible unproven and 0 timeout without solution. All 80 transfer calls proved hold, free, hit and fewer-transfers stages. All 20 matched F=5 pairs returned identical decisions and proof statuses under both deadlines. Independent validators accepted all 460 stage and selected solution records and all 80 hit comparisons.
+
+Wall time covers the public solver call, including its internal validation. The additional validator pass and input generation happen outside the timer. P95 uses the nearest rank. RSS is the largest individual worker or CBC child peak reported by Linux child accounting in a fresh caller per case. Hosted Render timings at this scale are unmeasured. Full regression suite: 2227 passed, 1 skipped, 1 xfailed in 296.51 s.
+
 ## Current State — 3 Dec 2026
 
 **Tool: Codex — 10 Nov 2026 (interview repository review).** Inspected the tracked backend, workflows, tests and benchmark evidence against this handoff and the available private specification. Analysis only: no implementation or test run; the existing frontend, transfer optimizer and recommendation API gaps remain open.
