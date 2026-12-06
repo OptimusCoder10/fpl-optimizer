@@ -243,6 +243,10 @@ Things the next session should know before touching this code.
 
 ## Tool Log
 
+### Portfolio case-study code review — 3 Dec 2026
+
+- **Tool: Codex.** Reviewed the FastAPI app, ingestion and research jobs, manager import, prediction and optimization modules, schema, CI and benchmark artifacts at `56b09f0`. Python 3.14.7 collected 2,229 backend test cases. The focused optimization, prediction, manager import, HTTP and benchmark run passed 1,513 cases. The standalone CBC smoke proof returned objective 7, the eight synthetic demo cases also passed independently, and 11 static workflow cases passed when explicitly selected. The focused health and research-input run had 53 passes and the existing strict xfail, with the database-backed readiness case deselected. No application, tests or workflows changed. No live ingestion, hosted services or full PostgreSQL-backed suite were run for this review.
+
 ### Simulator independent-review test follow-up — 3 Dec 2026
 
 - **Tool: Codex.** Tests only in local commit `9e13f3e`. No application, schema, model, validator, HTTP, database, ingestion, capture or workflow code changed. Optional item 6 was omitted: the result constructor is unchanged. Checked the existing contract: §04E says “Strict club limit and purchase eligibility. Display as hypothetical, not a chip rebuild”; §08B says “Lineup/simulator/exact-hit cases compare the primary objective.” No contract change or amendment was needed. Integration and live eligibility remain open.
