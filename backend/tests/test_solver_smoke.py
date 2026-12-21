@@ -99,8 +99,16 @@ async def test_outer_limit_and_cancellation_kill_the_worker_and_child(tmp_path, 
         assert await asyncio.wait_for(task, 2) is None
     assert processes[0].returncode is not None
     child_status = Path(f"/proc/{pid_file.read_text()}/stat")
+
+    def child_has_exited():
+        try:
+            status = child_status.read_text()
+        except (FileNotFoundError, ProcessLookupError):
+            return True
+        return status.rsplit(")", 1)[1].split()[0] == "Z"
+
     for _ in range(100):
-        if not child_status.exists() or child_status.read_text().split()[2] == "Z":
-            break
+        if child_has_exited():
+            return
         await asyncio.sleep(0.005)
-    assert not child_status.exists() or child_status.read_text().split()[2] == "Z"
+    assert child_has_exited(), "child process is still alive"
