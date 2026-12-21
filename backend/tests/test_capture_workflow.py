@@ -15,10 +15,15 @@ def step(workflow: str, name: str) -> str:
     return workflow.split(marker)[1].split("      - name: ", 1)[0].rstrip()
 
 
-def test_capture_schedule_and_dispatch():
+def test_capture_workflow_is_manual_only():
     triggers = CAPTURE.split("\non:\n")[1].split("\npermissions:")[0]
-    assert re.findall(r"^  (\w+):", triggers, re.MULTILINE) == ["schedule", "workflow_dispatch"]
-    assert '    - cron: "23,53 * * * *"\n' in triggers, "missing staggered capture cron"
+    assert re.findall(r"^  (\S.*)$", triggers, re.MULTILINE) == ["workflow_dispatch:"], (
+        "standalone capture must be manual-only to protect ingestion"
+    )
+
+
+def test_capture_dispatch_self_test_defaults_off():
+    triggers = CAPTURE.split("\non:\n")[1].split("\npermissions:")[0]
     assert "    inputs:\n      research_capture_self_test:\n" in triggers
     assert "        type: boolean\n        required: true\n        default: false\n" in triggers, (
         "self-test must default to off"

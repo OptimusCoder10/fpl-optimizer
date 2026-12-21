@@ -1,9 +1,9 @@
+# Dispatch only when no ingestion run is in progress or about to start.
+# Both commands take the same advisory lock. If capture gets it first,
+# ingestion skips the entire run, including history population.
 name: Capture research bundle
 
 on:
-  schedule:
-    # Give ingestion (:07/:37 UTC) and its attached capture the first opportunity.
-    - cron: "23,53 * * * *"
   workflow_dispatch:
     inputs:
       research_capture_self_test:
@@ -15,8 +15,6 @@ on:
 permissions:
   contents: read
 
-# Runs can overlap in Actions. Both commands try the same database lock.
-# The second one skips, even if it is ingestion. Never bypass that lock.
 concurrency:
   group: fpl-research-capture
   cancel-in-progress: false
