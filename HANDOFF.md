@@ -20,7 +20,7 @@ Each row had 20 optimal, 0 feasible unproven and 0 timeout without solution. All
 
 Wall time covers the public solver call, including its internal validation. The additional validator pass and input generation happen outside the timer. P95 uses the nearest rank. RSS is the largest individual worker or CBC child peak reported by Linux child accounting in a fresh caller per case. Hosted Render timings at this scale are unmeasured. Full regression suite: 2227 passed, 1 skipped, 1 xfailed in 296.51 s.
 
-## Current State — 18 Dec 2026
+## Current State — 21 Dec 2026
 
 **Tool: Codex — 10 Nov 2026 (interview repository review).** Inspected the tracked backend, workflows, tests and benchmark evidence against this handoff and the available private specification. Analysis only: no implementation or test run; the existing frontend, transfer optimizer and recommendation API gaps remain open.
 
@@ -44,7 +44,9 @@ GW13's deadline was **Wednesday 2 December 2026 at 00:00 IST (18:30:00 UTC on 1 
 
 GW14's prospective record came from scheduled run #207, which started 30 minutes before the deadline and reported a 994.15-second margin. The saved-bundle audit verified 676 available predictions and one history-age exclusion. The cause of the stale history and the scheduling response are open.
 
-GW15's audit verified a valid prospective capture with 551 available predictions and 128 history-age exclusions. Manual history ingestion subsequently reached `pending=0`. The GW16 manual-dispatch plan is recorded below.
+GW15's audit verified a valid prospective capture with 551 available predictions and 128 history-age exclusions. Manual history ingestion subsequently reached `pending=0`.
+
+GW16's audit verified 683 available predictions with zero exclusions. History stayed current through the capture window after manual and scheduled ingestion. The GW17 freeze starts when its capture window opens.
 
 ## Current Phase
 Phase 3 — Optimization engine: **slices 3.1–3.4 implemented and synthetically verified (Codex; latest verification 3 Dec 2026)**. Fixed-squad lineup and ordinary free transfers consume explicit integer predictions and confirmed state. Free transfers compare hold against positive-transfer squads, preserve the proven primary score while minimizing transfer count, and keep per-stage proof/failure information under one deadline. Vice/bench ordering remains heuristic. The owner-approved corrected captain regression, mathematical checks for redundant constraints and repeatability scoped to the pinned serial solver remain in effect. The optional hit uses exactly F+1 transfers and a separate proven/advisory comparison against hold/free; missing baselines retain diagnostics without an offer. The pure hypothetical simulator selects squad/XI/captain for an explicit integer-tenths budget without manager ownership or transfer state. Bench/bank objectives, captain fallback, application integration and live data eligibility remain open or deferred; Phase 1/2 dependencies are not closed by this work.
@@ -178,7 +180,12 @@ Phase 1 — Data Layer (see docs/spec/10-roadmap.html). The v1 decision record i
   - **GW15 evaluation coverage.** This was the first qualifying capture with a large exclusion. The 48-hour history-age limit excluded 128 of 679 players (18.9%) and their predictions are null. The capture is valid and reports the exclusions explicitly. It is weak prospective evidence, and evaluation must report coverage (§05D, §08). History drain lag is the probable cause of the exclusions and remains unproven.
   - **History drain after manual runs.** Manual run #232 started on 17 December at 15:45 IST and reported `success=159 failed=1 pending=27 required=683`. Manual run #237 reported `success=152 failed=0 pending=0`. Across the two runs, `commit_s` ranged from about 305 to 334 s and `other_s` from about 237 to 264 s. The required count rose from 679 to 683. Runs #206, #207 and #232 each reported `failed=1`, and #237 reported `failed=0`. Whether the failures involved the same player is unverified. No error category is logged. Run #237 started 18 Dec 2026, 12:52 IST; four scheduled runs fell between #232 and #237. The drain reaching pending=0 reflects these manual runs and does not show that scheduled runs alone keep pace within the 48-hour history limit.
   - **GW16 capture window and manual-dispatch plan.** The deadline is Saturday 19 December 2026 at 16:30 IST. The capture window opens Friday 18 December at 16:30 IST. Plan a manual dispatch around 20:00–21:00 IST on Friday, around 09:00 IST on Saturday if no run occurred in the previous three hours, and around 14:30 IST on Saturday if no run occurred in the previous two hours. No dispatch after 15:50 IST. With the drain complete, expect an exclusion count near zero on the first in-window capture. A high count would indicate a bug given the completed drain. The scheduler decision remains open.
-  - [ ] **After the GW16 audit.** Prioritize the history round-trip fix (14 round trips per player, J52 reserved).
+  - **GW16 research capture.** The deadline was Saturday 19 December 2026 at 16:30 IST (11:00 UTC). The prospective record is attributed to scheduled run #244, which reported `status=captured players=683 excluded=0 margin_s=8880.24 duration_s=124.5`. Post-deadline runs reported `skipped/outside_window`.
+  - **GW16 saved-bundle audit.** The audit reported `status=verified` with canonical, gzip and receipt checks all true. The bundle reported `capture_time_utc=2026-12-19T08:30:07Z`, 2 h 29 min 53 s before the deadline, with 683 available predictions, 0 null predictions, 0 exclusions and 9,950 embedded historical rows. GW15 had 7,477 rows with 128 players omitted from prediction, and GW14 had 8,575 rows. `log_to_bundle_pairing_verified=false`. The pairing to #244 is inferred from timing alone.
+  - **GW16 earlier runs.** Scheduled run #242 started at 08:03 IST and reported `unqualified category=timeout duration_s=180.95`. The cause of the capture timeout remains unverified. Manual run #243 was dispatched around 13:37 IST and captured 683 players with 0 exclusions and a 9,637 s margin.
+  - **GW16 history drain.** The first successful in-window capture had 0 exclusions. History stayed current with help from manual runs #232 and #237 and subsequent scheduled runs. History population reported `success=167` for #242, `success=152` for #243 and `success=0` for #244, all with `pending=0`. Reported throughput was about 3.3 s per player, with `commit_avg` about 1.9 s and other time about 1.5 s per player. `db_ping` was about 232 ms and `stmts_commit_avg=3.0`.
+  - **GW17 capture window and freeze.** The deadline is Saturday 26 December 2026 at 16:30 IST. The window opens Friday 25 December 2026 at 16:30 IST, and the freeze applies from then.
+  - [ ] **After the GW16 audit — started.** Open follow-ups are the history round-trip fix (14 round trips per player, J52 reserved), the capture timeout cause, the scheduler decision and the flaky test.
   - [x] **Tool: Codex — 21 Nov 2026:** Renamed only the Research capture log label from `bytes=` to `bucket_bytes=`; the value still means whole-bucket usage before capture plus the new files. GW9–GW11 log lines retain the old `bytes=` name. Added an exact-format test and a regression assertion; focused capture/audit tests changed from 31 to 32 passed. No live call or push.
   - **Log label across gameweeks:** GW12 runs #187–#190 use `bucket_bytes=` after the rename; GW9–GW11 lines use `bytes=`.
   - **Owner self-test gates for Slice D:** Gates 1–6, 8 and 9 are required at their stated evidence levels; Gate 7 is optional observation. Gate 2 is an explicitly owner-accepted limit, not a provider-semantics proof.
@@ -259,6 +266,10 @@ Things the next session should know before touching this code.
 - Alembic `check`: passed with "No new upgrade operations detected."
 
 ## Tool Log
+
+### GW16 research capture — 21 Dec 2026
+
+- **Tool: Codex.** Recorded the owner-supplied GW16 capture, audit and history results, the GW17 freeze and the open follow-ups.
 
 ### GW15 research capture and history drain recovery — 18 Dec 2026
 
