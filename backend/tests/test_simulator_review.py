@@ -4,11 +4,30 @@ from dataclasses import replace
 
 import pytest
 
+from fpl_optimizer.schemas.simulator import SimulatorResult
 from fpl_optimizer.services import optimization_engine as runtime
 from fpl_optimizer.services.simulator_validation import validate_simulator_solution
 from simulator_oracle import exhaustive_full_simulator, exhaustive_simulator
 from simulator_review_cases import full_pool, representative_inputs
 from test_simulator_optimization import inputs, player_change, raw_solve
+
+
+def test_simulator_result_rejects_hypothetical_false():
+    with pytest.raises(ValueError, match="simulator results must be hypothetical"):
+        SimulatorResult(
+            status="timeout_no_solution",
+            solution=None,
+            problem_status=0,
+            solution_status=0,
+            reason="time_limit",
+            budget_tenths=1000,
+            budget_is_default=True,
+            eligible_candidate_count=15,
+            excluded_candidates=(),
+            time_budget_seconds=1,
+            elapsed_seconds=1,
+            hypothetical=False,
+        )
 
 
 def test_full_oracle_enumerates_squads_lineups_and_captains():

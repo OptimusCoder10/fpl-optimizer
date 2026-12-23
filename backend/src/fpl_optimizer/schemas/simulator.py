@@ -52,3 +52,7 @@ class SimulatorResult:
     model_version: str = "hypothetical-simulator-v1"
     fewer_transfers_stage: str = "not_applicable"
     bench_bank_stages: str = "not_enabled"
+
+    def __post_init__(self) -> None:
+        if self.hypothetical is not True:
+            raise ValueError("simulator results must be hypothetical")
