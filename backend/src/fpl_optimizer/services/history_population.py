@@ -6,8 +6,9 @@ invalidation are deferred. Fetchers perform no database work and must return a
 fresh complete envelope; the HTTP adapter supplies safe failure categories.
 """
 
+from collections import Counter
 from collections.abc import Awaitable, Callable
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 import logging
@@ -17,7 +18,7 @@ from typing import Literal
 
 from sqlalchemy import Integer, cast, event, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession, async_sessionmaker
 
 from fpl_optimizer.config import Settings
 from fpl_optimizer.db.advisory_lock import ingestion_lock, require_same_database
@@ -34,6 +35,10 @@ from fpl_optimizer.services.history_eligibility import HISTORY_AGE_LIMIT
 
 logger = logging.getLogger(__name__)
 REFRESH_INTERVAL = timedelta(days=1)
+_FAILURE_CATEGORIES = frozenset({
+    "not_found", "transient_failure", "truncated_or_invalid", "budget_exhausted",
+    "fetch", "validation", "publication",
+})
 
 
 class _StatementCounts:
@@ -184,24 +189,35 @@ async def _populate_history_locked(
 ) -> PopulationResult:
     """Existing runner under a caller-held ingestion lock (no nested acquisition)."""
     counts = _StatementCounts(session_factory, lock_connection) if db_diagnostics else None
-    if counts is None:
-        return await _populate_history_body(
-            session_factory, season_id, fetcher, lock_connection=lock_connection,
-            clock=clock, budget=budget, elapsed_clock=elapsed_clock,
-            started=started, pacing_elapsed=pacing_elapsed,
+    with counts.attached() if counts else nullcontext():
+        ping_ms = await counts.ping_ms(session_factory, elapsed_clock) if counts else None
+        # Keep the verified checkout across fetches with no open transaction.
+        async with session_factory.kw["bind"].connect() as writer:
+            return await _populate_history_body(
+                session_factory, season_id, fetcher, lock_connection=lock_connection,
+                writer=writer, clock=clock, budget=budget, elapsed_clock=elapsed_clock,
+                started=started, pacing_elapsed=pacing_elapsed,
+                counts=counts, ping_ms=ping_ms,
+            )
+
+
+async def _record_attempt(
+    writer: AsyncConnection, season_id: str, key: str, attempted_at: datetime,
+) -> None:
+    # SQLAlchemy still needs a logical transaction boundary in AUTOCOMMIT.
+    # asyncpg sends only the UPDATE. Restore the cached default without a query.
+    await writer.execution_options(isolation_level="AUTOCOMMIT")
+    async with writer.begin():
+        await writer.execute(
+            update(CacheMetadata)
+            .where(CacheMetadata.season_id == season_id, CacheMetadata.key == key)
+            .values(last_attempt_at=attempted_at)
         )
-    with counts.attached():
-        ping_ms = await counts.ping_ms(session_factory, elapsed_clock)
-        return await _populate_history_body(
-            session_factory, season_id, fetcher, lock_connection=lock_connection,
-            clock=clock, budget=budget, elapsed_clock=elapsed_clock,
-            started=started, pacing_elapsed=pacing_elapsed,
-            counts=counts, ping_ms=ping_ms,
-        )
+    await writer.execution_options(isolation_level=writer.default_isolation_level)
 
 
 async def _populate_history_body(
-    session_factory, season_id, fetcher, *, lock_connection,
+    session_factory, season_id, fetcher, *, lock_connection, writer: AsyncConnection,
     clock, budget, elapsed_clock=monotonic, started=None,
     pacing_elapsed=lambda: 0.0, counts=None, ping_ms=None,
 ) -> PopulationResult:
@@ -214,7 +230,7 @@ async def _populate_history_body(
     max_fetch = max_commit = 0.0
     attempted = 0
     now = _utc(clock())
-    async with session_factory.begin() as session:
+    async with session_factory(bind=writer) as session, session.begin():
         await require_same_database(lock_connection, await session.connection())
         await _discover_required_players(session, season_id, now)
         # Incremental due marker only. Required-fixture validation and live
@@ -244,7 +260,7 @@ async def _populate_history_body(
         )).rowcount
         catalog = await player_history._load_catalog_snapshot(session, season_id)
 
-    async with session_factory() as session:
+    async with session_factory(bind=writer) as session:
         due = func.greatest(
             CacheMetadata.history_due_at, CacheMetadata.next_retry_at,
         )
@@ -257,7 +273,8 @@ async def _populate_history_body(
             .order_by(due, numeric_id)
         )).all()
 
-    succeeded = failed = 0
+    succeeded = 0
+    failures: Counter[str] = Counter()
     budget_exhausted = False
     for checkpoint in work:
         if elapsed_clock() - started >= budget.total_seconds():
@@ -269,20 +286,13 @@ async def _populate_history_body(
         if counts is not None:
             counts.phase = "player_other"
             other_statements_before = counts.other
-        async with session_factory.begin() as session:
-            await session.execute(
-                update(CacheMetadata)
-                .where(
-                    CacheMetadata.season_id == season_id,
-                    CacheMetadata.key == checkpoint.key,
-                )
-                .values(last_attempt_at=attempted_at)
-            )
+        await _record_attempt(writer, season_id, checkpoint.key, attempted_at)
         if counts is not None:
             counts.player_others.append(counts.other - other_statements_before)
             counts.phase = "other"
 
         category = "fetch"
+        written_version = None
         stop_run = False
         commit_started = None
         try:
@@ -326,9 +336,9 @@ async def _populate_history_body(
             if counts is not None:
                 counts.phase = "commit"
                 commit_statements_before = counts.commit
-            async with session_factory() as session:
+            async with session_factory(bind=writer) as session:
                 try:
-                    await player_history._write_player_history(
+                    written_version = await player_history._write_player_history(
                         session, envelope, publication, catalog=catalog,
                         history_due_at=publication.published_at + REFRESH_INTERVAL,
                     )
@@ -356,10 +366,30 @@ async def _populate_history_body(
                 counts.player_commits.append(counts.commit - commit_statements_before)
                 counts.phase = "other"
 
-        # Separate short transaction after rollback; never overwrite success,
-        # source time, coverage, rows, or publication versions on failure.
-        async with session_factory.begin() as session:
-            state = await session.get(CacheMetadata, (season_id, checkpoint.key))
+        # SQLAlchemy invalidates a disconnected socket. End any failed
+        # transaction before it checks out a replacement, then prove identity
+        # again before writing. A failed proof aborts the run under the lock.
+        if writer.invalidated:
+            await writer.rollback()
+            async with writer.begin():
+                await require_same_database(lock_connection, writer)
+
+        if type(category) is not str or category not in _FAILURE_CATEGORIES:
+            category = "unknown"
+        # The commit reply may have been lost. Wait for the original writer's
+        # row lock and inspect its durable outcome. Never replay the player.
+        async with session_factory(bind=writer) as session, session.begin():
+            state = await session.get(
+                CacheMetadata, (season_id, checkpoint.key), with_for_update=True,
+            )
+            if (
+                written_version is not None
+                and state.publication_version == written_version
+                and state.source_observed_at == attempted_at
+                and state.last_success_at == publication.published_at
+            ):
+                succeeded += 1
+                continue
             state.retry_count = (state.retry_count or 0) + 1
             delay = min(
                 timedelta(minutes=30 * 2 ** min(state.retry_count - 1, 4)),
@@ -369,17 +399,17 @@ async def _populate_history_body(
             state.last_error_category = category
             # Never persist exception text, which may contain URLs/credentials.
             state.last_error = f"Player history {category} failed"
-        failed += 1
+        failures[category] += 1
         if stop_run:
             budget_exhausted = True
             break
 
-    async with session_factory() as session:
+    async with session_factory(bind=writer) as session:
         states = (await session.scalars(_player_checkpoints(season_id))).all()
     ended_at = _utc(clock())
     result = PopulationResult(
         succeeded=succeeded,
-        failed=failed,
+        failed=failures.total(),
         pending=sum(
             state.last_success_at is None
             or state.next_retry_at is not None
@@ -415,6 +445,9 @@ async def _populate_history_body(
             counts.other / attempted if attempted else 0.0,
         )
     logger.info(message, *values)
+    if failures:
+        breakdown = " ".join(f"{key}={failures[key]}" for key in sorted(failures))
+        logger.info("History failures: failed=%d %s", result.failed, breakdown)
     return result
 
 
