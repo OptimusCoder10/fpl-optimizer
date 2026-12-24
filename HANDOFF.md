@@ -274,6 +274,11 @@ Things the next session should know before touching this code.
 - Removing the guard from the repository made `test_simulator_result_rejects_hypothetical_false` fail with `Failed: DID NOT RAISE ValueError`. Restored the file from the temporary backup, deleted the backup and verified identical file bytes and staged and unstaged Git diffs.
 - The backend suite went from 2233 to 2234 passes with one skip and one strict xfail in both completed checks. The disposable database stopped during the initial post-change run. The complete rerun passed after restart.
 
+### J52 preparation — 23 Dec 2026
+
+- [x] Codex added the opt-in history latency harness in `01814d4` and checked the baseline on disposable local PostgreSQL with saved responses. The proxy counts preparation separately from execution and distinguishes pool checkouts from physical connections. Both harness cases and the focused history and retry tests passed.
+- [ ] J52 remains reserved. The production change and aggregate failure logging are proposals only. No specification, workflow or live data changes were made.
+
 ### GW17 manual-only research capture — 21 Dec 2026
 
 - **Tool: Codex.** Removed the standalone schedule from `1176108` and kept the optional self-test off by default. The shared advisory lock protects bucket capacity and capture slot reservations. Ingestion archives to the same bucket. If standalone capture gets the lock first, ingestion skips the entire run.
