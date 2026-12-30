@@ -20,7 +20,7 @@ Each row had 20 optimal, 0 feasible unproven and 0 timeout without solution. All
 
 Wall time covers the public solver call, including its internal validation. The additional validator pass and input generation happen outside the timer. P95 uses the nearest rank. RSS is the largest individual worker or CBC child peak reported by Linux child accounting in a fresh caller per case. Hosted Render timings at this scale are unmeasured. Full regression suite: 2227 passed, 1 skipped, 1 xfailed in 296.51 s.
 
-## Current State — 27 Dec 2026
+## Current State — 30 Dec 2026
 
 **Tool: Codex — 10 Nov 2026 (interview repository review).** Inspected the tracked backend, workflows, tests and benchmark evidence against this handoff and the available private specification. Analysis only: no implementation or test run; the existing frontend, transfer optimizer and recommendation API gaps remain open.
 
@@ -48,7 +48,11 @@ GW15's audit verified a valid prospective capture with 551 available predictions
 
 GW16's audit verified 683 available predictions with zero exclusions. History stayed current through the capture window after manual and scheduled ingestion.
 
-GW17's audit verified 686 available predictions with zero exclusions. Timing links the saved bundle to scheduled run #276 by inference. History finished draining during the window and stayed current through the deadline. The GW18 window and freeze start Monday 28 December 2026 at 23:30 IST. J52 stays local until after the GW18 audit.
+GW17's audit verified 686 available predictions with zero exclusions. Timing links the saved bundle to scheduled run #276 by inference. History finished draining during the window and stayed current through the deadline.
+
+GW18's audit verified 691 available predictions with zero exclusions. The latest saved bundle qualifies under J49 historical qualification and J51 limits. Timing places it within manual run #290's capture phase, which reported a timeout. History reached `pending=0` in scheduled run #289, which also captured cleanly.
+
+The GW19 window and freeze start Friday 1 January 2027 at 00:00 IST. The deadline is Saturday 2 January 2027 at 00:00 IST (Friday 1 January at 18:30 UTC). The approved J52 change remains local, with a push planned alongside the documentation by Thursday 31 December 2026 at 12:00 IST.
 
 ## Current Phase
 Phase 3 — Optimization engine: **slices 3.1–3.4 implemented and synthetically verified (Codex; latest verification 3 Dec 2026)**. Fixed-squad lineup and ordinary free transfers consume explicit integer predictions and confirmed state. Free transfers compare hold against positive-transfer squads, preserve the proven primary score while minimizing transfer count, and keep per-stage proof/failure information under one deadline. Vice/bench ordering remains heuristic. The owner-approved corrected captain regression, mathematical checks for redundant constraints and repeatability scoped to the pinned serial solver remain in effect. The optional hit uses exactly F+1 transfers and a separate proven/advisory comparison against hold/free; missing baselines retain diagnostics without an offer. The pure hypothetical simulator selects squad/XI/captain for an explicit integer-tenths budget without manager ownership or transfer state. Bench/bank objectives, captain fallback, application integration and live data eligibility remain open or deferred; Phase 1/2 dependencies are not closed by this work.
@@ -192,9 +196,22 @@ Phase 1 — Data Layer (see docs/spec/10-roadmap.html). The v1 decision record i
   - [x] **GW17 saved-bundle audit.** The audit reported `status=verified` with canonical, gzip and receipt checks all true. It reported `capture_time_utc=2026-12-26T09:03:16Z`, with a reported lead of 1 h 56 min 43 s before the deadline. The bundle contained 686 available predictions, 0 null predictions, 0 exclusions and 10,636 embedded historical rows, up 686 from 9,950 in GW16. `log_to_bundle_pairing_verified=false`. The pairing to #276 is inferred because the time implied by its reported margin falls within the capture duration after the bundle timestamp.
   - **GW17 in-window runs and history drain.** All captures had zero exclusions. Manual run #271 started Friday at 20:08 IST and reported `success=169 failed=1 pending=27`. Run #272 reported `success=27`, and #273 reported `success=133` and took 162.7 s to capture. Run #274 had idle history ingestion and a 30,087 s capture margin. Manual run #275 started Saturday at 14:18 IST and reported `unqualified timeout duration_s=181.07`. Run #276 produced the prospective record. The history drain was complete by #272–#273, and subsequent scheduled runs kept it current. Hosted history still took about 3.3 s per player with J52 undeployed.
   - [ ] **GW17 open observations.** Run #275 was the second capture timeout after #242. Both reached the 180 s capture budget, and #273 took about 163 s. The timeout cause remains unverified. Run #271 again reported `failed=1`, as did #206, #207 and #232. No failure category was logged. Bucket usage grew about 0.5 MB per captured run, from 28.30 MB at #271 to 30.28 MB at #276.
-  - **GW18 capture window and freeze.** The deadline is Tuesday 29 December 2026 at 23:30 IST (18:00 UTC). The window and freeze start Monday 28 December 2026 at 23:30 IST.
+  - **GW18 capture window and freeze.** The deadline was Tuesday 29 December 2026 at 23:30 IST (18:00 UTC). The window and freeze began Monday 28 December 2026 at 23:30 IST.
+  - [x] **GW18 saved-bundle audit.** The latest saved bundle reported `capture_time_utc=2026-12-29T15:03:05Z`, 2 h 56 min 55 s before the deadline. The audit reported `status=verified`, with canonical, gzip and receipt-binding checks all true. It verified 691 available predictions, 0 null predictions, 0 exclusions and 11,327 embedded historical rows, up 691 from GW17's 10,636. `log_to_bundle_pairing_verified=false`.
+  - **GW18 qualification and run association.** The bundle is valid under J49 historical qualification, which permits a capture whose live verification timed out to qualify later from saved evidence, subject to J51 limits. The live command result was `unqualified timeout duration_s=180.95`, and association with run #290 is inferred from timing. The bundle timestamp falls within that manual run's capture phase. No capture-only run occurred. The timeout likely fired after the bundle and receipt were stored. That sequence is inferred and remains under analysis.
+  - **GW18 runs and history drain.** The four reported success counts total 691, matching the required count.
+    - #286, scheduled at 01:26 IST, reported `success=206 failed=1 pending=485 marked_due=336` and a capture timeout.
+    - #287 reported `success=215 failed=1` and captured.
+    - #288, manual at 14:30 IST, reported `success=168 failed=1` and captured.
+    - #289, scheduled at 16:13 IST, reported `success=102 pending=0` and captured cleanly with 691 players and 0 exclusions.
+    - #290, manual at 20:31 IST, had an idle history step and a capture timeout.
+    - #291, at 00:12 IST on 30 December, reported `outside_window`.
+  - [ ] **Capture timeout investigation.** Runs #242, #275, #286 and #290 timed out. Saved bundles followed some timeouts. The idle history step in #290 shows a capture can time out without history ingestion load. A timeout result records no counts (zeros are defaults). A timeout can leave a bundle without a receipt, which the audit ignores and which still uses bucket allowance. Per-stage capture timing (stage fields, timeout stage and list request count) and a possible increase in the capture budget to about 210 s are planned for after the GW19 audit.
+  - [ ] **Receipt selection.** The manual audit selects the newest receipt by capture timestamp. The formal selector uses qualified completion time. They agree under serialized capture.
+  - [ ] **History failure categories.** Seven runs reported `failed=1` without logging a category (#206, #207, #232, #271, #286, #287 and #288).
+  - **GW19 capture window, freeze and retry rule.** The window and freeze start Friday 1 January 2027 at 00:00 IST. The deadline is Saturday 2 January 2027 at 00:00 IST (Friday 1 January at 18:30 UTC). If a manual run's capture times out and no ingestion is running, dispatch the capture-only workflow once immediately.
   - [x] **J52 history round trips.** Implemented and verified locally on disposable PostgreSQL. Hosted throughput remains unverified.
-  - **J52 rollout.** Antigravity approved J52, which is committed locally and deliberately held until after the GW18 audit. Optional hardening includes restoring the isolation level in `try/finally` and pinging the idle advisory-lock connection to keep it alive through the session pooler.
+  - **J52 rollout.** Antigravity approved J52, which remains committed locally. The plan is to push it together with the documentation by Thursday 31 December 2026 at 12:00 IST. Optional hardening includes restoring the isolation level in `try/finally` and pinging the idle advisory-lock connection to keep it alive.
   - [ ] **Operational follow-ups.** Review storage coordination so capture cannot cost ingestion a history run. Check J52 throughput after rollout and make a skipped ingestion visibly distinct from successful work. Today it logs `already running` and exits zero. Ingestion cadence and the flaky test remain open.
   - [x] **Tool: Codex — 21 Nov 2026:** Renamed only the Research capture log label from `bytes=` to `bucket_bytes=`; the value still means whole-bucket usage before capture plus the new files. GW9–GW11 log lines retain the old `bytes=` name. Added an exact-format test and a regression assertion; focused capture/audit tests changed from 31 to 32 passed. No live call or push.
   - **Log label across gameweeks:** GW12 runs #187–#190 use `bucket_bytes=` after the rename; GW9–GW11 lines use `bytes=`.
@@ -276,6 +293,10 @@ Things the next session should know before touching this code.
 - Alembic `check`: passed with "No new upgrade operations detected."
 
 ## Tool Log
+
+### GW18 research capture — 30 Dec 2026
+
+- **Tool: Codex.** Recorded the owner-supplied GW18 audit and run outcomes, the capture timeout investigation, the GW19 retry rule and freeze timing, and the J52 rollout plan.
 
 ### GW17 research capture — 27 Dec 2026
 
